@@ -6,7 +6,7 @@ from ament_index_python.packages import get_package_share_directory
 
 def generate_launch_description():
     # Determine the path to your URDF file
-    pkg_share = get_package_share_directory('puppy_urdf')
+    pkg_share = get_package_share_directory('robo_urdf')
     urdf_file = os.path.join(pkg_share, 'urdf', 'quad_robo.urdf')
 
     return LaunchDescription([
