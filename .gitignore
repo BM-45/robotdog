@@ -1,1 +1,16 @@
+# ROS 2 Workspace Build Artifacts
+build/
+install/
+log/
+ros2_ws/src/build/
+ros2_ws/src/install/
 ros2_ws/src/log/
+
+# Colcon Ignore Files
+COLCON_IGNORE
+
+# Docker Build Artifacts
+*.tar
+
+# Other Temporary Files
+*.swp
