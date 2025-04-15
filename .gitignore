@@ -1,10 +1,6 @@
 # ROS 2 Workspace Build Artifacts
-build/
-install/
-log/
-ros2_ws/src/build/
-ros2_ws/src/install/
-ros2_ws/src/log/
+puppy_sim/Build
+puppy_sim/devel
 
 # Colcon Ignore Files
 COLCON_IGNORE
