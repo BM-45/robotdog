@@ -1,6 +1,6 @@
-# ROS 2 Workspace Build Artifacts
-puppy_sim/Build
-puppy_sim/devel
+# ROS Workspace Build Artifacts
+puppy_sim/__pycache__
+
 
 # Colcon Ignore Files
 COLCON_IGNORE
@@ -10,3 +10,5 @@ COLCON_IGNORE
 
 # Other Temporary Files
 *.swp
+
+myenv

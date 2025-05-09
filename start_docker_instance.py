@@ -49,7 +49,7 @@ def create_docker_instance_with_env(name, args):
     project_volume = args.get('workspace', f"/workspace")
 
     # Construct Docker run command
-    cmd = f"docker run --name {name}  {options} robotsimulation "
+    cmd = f"docker run --name {name}  {options} ros1simulation "
     # -v {project_volume}:/root/PuppyPi/ "
     
     print(cmd)

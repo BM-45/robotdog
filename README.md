@@ -12,7 +12,7 @@ This project uses Docker to run a containerized application. Use the provided sc
 ## Building the Docker Image
 Run the `docker_build.sh` script to build the Docker image:
 ```bash
-./docker_build.sh
+bash docker_build.sh
 ```
 
 ## Starting the Docker Container

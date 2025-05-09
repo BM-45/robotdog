@@ -1,0 +1,12 @@
+pybullet
+gym
+stable-baselines3
+shimmy>=2.0
+tensorflow
+agents
+ruamel.yaml
+gymnasium
+optuna
+pandas
+matplotlib
+numpy

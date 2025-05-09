@@ -1,1 +1,2 @@
-docker build -t robotsimulation .
+#!/bin/bash
+docker build -t ros1simulation .
