@@ -1,36 +1,47 @@
-import os
-import pandas as pd
+from tensorboard.backend.event_processing import event_accumulator
 import matplotlib.pyplot as plt
 
-# path to your monitor log (skip the header row "#…")
-log_csv = os.path.join("logs", "monitor.csv")
-df = pd.read_csv(log_csv, comment="#")
+# 1) Point to your SB3 log dir
+LOG_DIR = "./ppo_puppy_tb/"
 
-# the Monitor format: 
-#  columns: r (reward), l (episode length), t (timestamp)
-# we'll plot a rolling mean of reward and success (r>threshold)
-threshold = 0.2
-df["success"] = (df["r"] > threshold).astype(int)
+# 2) Load *all* scalar data (set 0 to load everything)
+ea = event_accumulator.EventAccumulator(
+    LOG_DIR,
+    size_guidance={event_accumulator.SCALARS: 0},
+)
+ea.Reload()
 
-# cumulative timesteps on x-axis
-df["timesteps"] = df["l"].cumsum()
+# 3) Check available tags
+print("Scalars in log:", ea.Tags()["scalars"])
 
-# rolling windows
-df["rew_smooth"] = df["r"].rolling(window=20, min_periods=1).mean()
-df["succ_rate"] = df["success"].rolling(window=20, min_periods=1).mean()
+# 4) Pull out the two you care about:
+#    - rollout/ep_rew_mean   (mean episode reward, per rollout)
+#    - rollout/success_rate  (if you set `info_keywords=("is_success",)` earlier)
+rew_events = ea.Scalars("rollout/ep_rew_mean")
+steps      = [e.step  for e in rew_events]
+rewards    = [e.value for e in rew_events]
 
+# 5) Plot Mean Episode Reward
 plt.figure(figsize=(8,4))
-plt.plot(df["timesteps"], df["rew_smooth"])
-plt.title("Episode Reward (rolling mean)")
-plt.xlabel("Timesteps"); plt.ylabel("Reward")
+plt.plot(steps, rewards, label="ep_rew_mean")
+plt.title("Mean Episode Reward")
+plt.xlabel("Timesteps")
+plt.ylabel("Reward")
 plt.grid(True)
+plt.legend()
 plt.tight_layout()
 plt.show()
 
-plt.figure(figsize=(8,4))
-plt.plot(df["timesteps"], df["succ_rate"])
-plt.title("Success Rate (rolling 20 ep)")
-plt.xlabel("Timesteps"); plt.ylabel("Success Rate")
-plt.grid(True)
-plt.tight_layout()
-plt.show()
+# 6) If you also have success_rate logged, uncomment this:
+# succ_events = ea.Scalars("rollout/success_rate")
+# steps_s = [e.step  for e in succ_events]
+# succ   = [e.value for e in succ_events]
+# plt.figure(figsize=(8,4))
+# plt.plot(steps_s, succ, label="success_rate")
+# plt.title("Success Rate")
+# plt.xlabel("Timesteps")
+# plt.ylabel("Success Rate")
+# plt.grid(True)
+# plt.legend()
+# plt.tight_layout()
+# plt.show()

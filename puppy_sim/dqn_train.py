@@ -46,5 +46,5 @@ if __name__ == "__main__":
         exploration_final_eps=0.02,
         tensorboard_log="./dqn_puppy_tb/"
     )
-    model.learn(total_timesteps=1_000_000)
+    model.learn(total_timesteps=1_00_000)
     model.save("dqn_puppy_goal")

@@ -1,7 +1,7 @@
 
 import numpy as np
 import argparse
-from stable_baselines3 import PPO  # swap to SAC, TD3, DDPG if needed
+from stable_baselines3 import PPO, SAC, TD3, DQN, DDPG  # swap to SAC, TD3, DDPG if needed
 from puppy_env import PuppyGoalEnv
 
 def evaluate(model_cls, model_path, episodes=20, max_steps=10000, threshold=0.2, render=True):
@@ -44,7 +44,7 @@ if __name__ == "__main__":
                         help="algorithm: PPO, SAC, TD3, DDPG")
     parser.add_argument("--model",    type=str,   default="ppo_puppy_goal",
                         help="path to saved model (no .zip needed if already included)")
-    parser.add_argument("--episodes", type=int,   default=20)
+    parser.add_argument("--episodes", type=int,   default=2)
     parser.add_argument("--steps",    type=int,   default=2000)
     parser.add_argument("--thresh",   type=float, default=0.2,
                         help="distance threshold for success")
@@ -52,7 +52,7 @@ if __name__ == "__main__":
                         help="render PyBullet GUI during eval")
     args = parser.parse_args()
 
-    algos = {"PPO": PPO}  # extend with {"SAC": SAC, "TD3": TD3, ...}
+    algos = {"PPO": PPO, "SAC": SAC, "DQN": DQN, 'DDPG': DDPG}  # extend with {"SAC": SAC, "TD3": TD3, ...}
     if args.algo not in algos:
         raise ValueError(f"Unsupported algo {args.algo}; choose from {list(algos)}")
 

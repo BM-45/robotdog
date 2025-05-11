@@ -10,3 +10,4 @@ optuna
 pandas
 matplotlib
 numpy
+tensorboard

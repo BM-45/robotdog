@@ -24,5 +24,5 @@ if __name__ == "__main__":
         action_noise=action_noise,
         tensorboard_log="./ddpg_puppy_tb/"
     )
-    model.learn(total_timesteps=3_000_000)
+    model.learn(total_timesteps=1_00_000)
     model.save("ddpg_puppy_goal")

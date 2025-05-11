@@ -45,5 +45,5 @@ def optimize_ppo(trial):
 
 if __name__ == "__main__":
     study = optuna.create_study(direction="maximize")
-    study.optimize(optimize_ppo, n_trials=20, timeout=1200)
+    study.optimize(optimize_ppo, n_trials=20)
     print("Best hyperparameters:", study.best_params)

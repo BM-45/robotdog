@@ -1,5 +1,3 @@
-# puppy_env.py
-
 import os
 import math
 import numpy as np
@@ -7,6 +5,8 @@ import pybullet as p
 import pybullet_data
 import gym
 from gym import spaces
+
+
 
 class PuppyGoalEnv(gym.Env):
     """
@@ -18,17 +18,17 @@ class PuppyGoalEnv(gym.Env):
         super().__init__()
 
         # — Environment parameters —
-        #self.survival = 0.02
+        self.survival = 0.00001
         self.success_thresh = 0.1     # distance to goal for success
         self.max_steps      = 1000    # episode timeout
-        self.time_penalty   = -0.01   # per‐step cost
-        self.success_bonus  = +10.0   # reward on reaching goal
-
+        self.time_penalty   = 0.01   # per‐step cost
+        self.success_bonus  = +100.0   # reward on reaching goal
+ 
         # — Reward weights —
-        #self.w_dir   = 0.01   # reward for velocity toward goal
-        self.w_dist  = -0.5  # penalty proportional to distance
-        self.w_act   = -0.01 # penalty on magnitude of actions
-        self.w_yaw   = -0.5  # penalty for yaw misalignment
+        self.w_vel   = 0.05     # reward for velocity toward goal
+        self.w_dist  = 0.05     # penalty proportional to distance
+        self.w_act   = 0.0001   # penalty on magnitude of actions
+        self.w_yaw   = 0.001     # penalty for yaw misalignment
 
         # — PyBullet setup —
         self._render = render
@@ -55,15 +55,17 @@ class PuppyGoalEnv(gym.Env):
         self.observation_space = spaces.Box(obs_low, obs_high, dtype=np.float32)
 
         # — Goal sampling box [0,1]×[0,1] —
-        self.goal_box = [0.0, 1.0]
+        self.goal_box = [0.0, 0.5]
 
         # placeholders
         self.step_count   = 0
         self.goal         = np.zeros(2, dtype=np.float32)
         self.goal_markers = []
+        self.prev_dist    = 0
 
         # build initial simulation
         self._build_sim()
+
 
     def _build_sim(self):
         """(Re)load plane and robot into the current simulation."""
@@ -117,6 +119,7 @@ class PuppyGoalEnv(gym.Env):
         for mid in self.goal_markers:
             p.removeUserDebugItem(mid)
         self.goal_markers.clear()
+        self.prev_dist = 0
 
         # draw goal circle (radius=0.1 m)
         segs, r = 20, 0.1
@@ -130,7 +133,7 @@ class PuppyGoalEnv(gym.Env):
             a, b = pts[i], pts[(i+1) % segs]
             lid = p.addUserDebugLine(a, b, [1, 0, 0], lineWidth=1, lifeTime=0)
             self.goal_markers.append(lid)
-
+        
         return self._get_obs()
 
     def step(self, action):
@@ -167,7 +170,7 @@ class PuppyGoalEnv(gym.Env):
             done = True
         elif self.step_count >= self.max_steps:
             done = True
-
+        self.prev_dist = math.hypot(dx, dy)
         return obs, reward, done, {}
 
     def _get_obs(self):
@@ -193,41 +196,35 @@ class PuppyGoalEnv(gym.Env):
         return obs
 
     def _compute_reward(self, action, obs):
-        """Compute a simple shaped reward."""
-        # unpack
-        hip_vel = obs[8:12]
-        vel_x, vel_y = obs[14], obs[15]
-        dx, dy = obs[24], obs[25]
-        dist = math.hypot(dx, dy)
-
-        # velocity toward goal
+        # Extract necessary state variables from observation
+        dx, dy = obs[24], obs[25]                   # goal vector (goal_x - base_x, goal_y - base_y)
+        dist = math.hypot(dx, dy)                   # distance to goal
+        vel_x, vel_y = obs[18], obs[19]             # base linear velocity in x and y
+        # Unit vector toward the goal
         if dist > 1e-2:
-            if dist < 1:
-                ux, uy = 0.1, 0.1
-            else:
-                ux, uy = dx/dist, dy/dist
+            ux, uy = dx / dist, dy / dist
         else:
-            ux = uy = 0.0
-        dir_vel = vel_x * ux + vel_y * uy
+            ux, uy = 0.0, 0.0
+        # Velocity component toward goal (dot product of velocity and goal unit vector)
+        vel_toward_goal = vel_x * ux + vel_y * uy
+        # Yaw misalignment (absolute difference between base yaw and goal direction yaw)
+        orn = obs[20:24]                            # base orientation quaternion (x, y, z, w)
+        yaw = p.getEulerFromQuaternion(orn)[2]      # current base yaw angle (in radians)
+        target_yaw = math.atan2(dy, dx)             # yaw angle pointing from robot to goal
+        yaw_error = target_yaw - yaw
+        # Normalize yaw error to [-pi, pi]
+        yaw_error = (yaw_error + math.pi) % (2 * math.pi) - math.pi
+        yaw_error = abs(yaw_error)/math.pi         # yaw error in [0,1] (normalized)
+        # Compute reward components with respective weights
+        reward = self.survival                      # constant survival bonus each timestep
+        # reward = 0
+        
+        reward += self.w_dist * 1/(dist + 1e-3)                    # negative distance to goal penalty
 
-        # yaw penalty
-        quat = obs[20:24]
-        _, _, yaw = p.getEulerFromQuaternion(quat)
-        desired = math.atan2(dy, dx)
-        yaw_err = ((desired - yaw + math.pi) % (2*math.pi)) - math.pi
+        reward += self.w_vel * vel_toward_goal
 
-        # action magnitude penalty
-        act_pen = np.sum(np.abs(action))
+        # reward += self.w_dir * 1    # velocity toward goal (directional reward)
+        reward += -self.w_yaw * yaw_error           # yaw misalignment penalty
+        reward += -self.w_act * float(np.sum(np.abs(action)))/8  # action magnitude penalty
+        return float(reward)
 
-        # assemble
-        r = 0.0
-        # r += self.w_dir  * dir_vel
-        r += self.w_dist * dist
-        r += self.w_act  * act_pen
-        r += self.w_yaw  * abs(yaw_err)
-        r += self.time_penalty
-        # self.w_dir   = 1.0   # reward for velocity toward goal
-        # self.w_dist  = -0.5  # penalty proportional to distance
-        # self.w_act   = -0.01 # penalty on magnitude of actions
-        # self.w_yaw   = -0.5  # penalty for yaw misalignment
-        return float(r)

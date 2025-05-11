@@ -7,10 +7,13 @@ if __name__ == "__main__":
     model = PPO(
         "MlpPolicy", env,
         verbose=1,
-        learning_rate=3e-3,
-        batch_size=2048,
-        n_epochs=10,
+        learning_rate=2.4e-5,
+        n_steps=1024, 
+        gamma=0.98187,
+        ent_coef=0.01,
+        clip_range=0.166,
+        batch_size=64,
         tensorboard_log="./ppo_puppy_tb/"
     )
-    model.learn(total_timesteps=3_00_000)
+    model.learn(total_timesteps=1_000_000)
     model.save("ppo_puppy_goal")
