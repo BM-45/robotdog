@@ -1,9 +1,11 @@
 from stable_baselines3 import PPO  # or SAC, TD3, DDPG…
-from stable_baselines3.common.vec_env import DummyVecEnv
+from stable_baselines3.common.vec_env import DummyVecEnv, VecMonitor
 from puppy_env import PuppyGoalEnv
 
 if __name__ == "__main__":
+    # build and wrap with VecMonitor so SB3 logs episode returns & success rate
     env = DummyVecEnv([lambda: PuppyGoalEnv(render=False)])
+    env = VecMonitor(env, info_keywords=("is_success",))
     model = PPO(
         "MlpPolicy", env,
         verbose=1,
@@ -15,5 +17,5 @@ if __name__ == "__main__":
         batch_size=64,
         tensorboard_log="./ppo_puppy_tb/"
     )
-    model.learn(total_timesteps=1_000_000)
+    model.learn(total_timesteps=300_000)
     model.save("ppo_puppy_goal")

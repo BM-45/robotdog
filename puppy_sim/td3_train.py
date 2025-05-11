@@ -6,7 +6,7 @@ import numpy as np
 from puppy_env import PuppyGoalEnv
 
 if __name__ == "__main__":
-    env = DummyVecEnv([lambda: PuppyGoalEnv(render=True)])
+    env = DummyVecEnv([lambda: PuppyGoalEnv(render=False)])
     n_actions = env.action_space.shape[-1]
     # add action noise for exploration
     action_noise = NormalActionNoise(mean=np.zeros(n_actions), sigma=0.1*np.ones(n_actions))

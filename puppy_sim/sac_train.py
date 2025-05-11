@@ -4,8 +4,8 @@ from stable_baselines3.common.vec_env import DummyVecEnv
 from puppy_env import PuppyGoalEnv
 
 if __name__ == "__main__":
-    
-    env = DummyVecEnv([lambda: PuppyGoalEnv(render=False)])
+    # make vectorized env (render=True if you want to watch)
+    env = DummyVecEnv([lambda: PuppyGoalEnv(render=True)])
     model = SAC(
         "MlpPolicy",
         env,

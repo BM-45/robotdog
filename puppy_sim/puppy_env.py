@@ -20,12 +20,12 @@ class PuppyGoalEnv(gym.Env):
         # — Environment parameters —
         self.survival = 0.00001
         self.success_thresh = 0.1     # distance to goal for success
-        self.max_steps      = 1000    # episode timeout
+        self.max_steps      = 500    # episode timeout
         self.time_penalty   = 0.01   # per‐step cost
         self.success_bonus  = +100.0   # reward on reaching goal
  
         # — Reward weights —
-        self.w_vel   = 0.05     # reward for velocity toward goal
+        self.w_vel   = 0.1     # reward for velocity toward goal
         self.w_dist  = 0.05     # penalty proportional to distance
         self.w_act   = 0.0001   # penalty on magnitude of actions
         self.w_yaw   = 0.001     # penalty for yaw misalignment
@@ -102,6 +102,7 @@ class PuppyGoalEnv(gym.Env):
 
     def reset(self):
         """Reset simulation, robot pose, and sample a new goal."""
+        # print(f"ENV RESET CALLED. Previous episode step_count: {self.step_count}")
         self.step_count = 0
         # rebuild sim (plane, robot, joints)
         self._build_sim()
@@ -162,16 +163,27 @@ class PuppyGoalEnv(gym.Env):
         
 
         # check success
-        dx, dy = obs[-2], obs[-1]
+        dx, dy= obs[-2], obs[-1]
         dist = math.hypot(dx, dy)
         done = False
-        if dist < self.success_thresh:
+        success = dist < self.success_thresh
+        if success:
             reward += self.success_bonus
             done = True
         elif self.step_count >= self.max_steps:
             done = True
-        self.prev_dist = math.hypot(dx, dy)
-        return obs, reward, done, {}
+
+        info = {"is_success": float(success)}
+        print(f"Env Step: {self.step_count}, Dist: {dist:.3f}, Reward: {reward:.3f}, Done: {done}, Goal: {self.goal}, Position: {obs[16:18]}")
+
+        return obs, reward, done, info
+        # self.prev_dist = math.hypot(dx, dy)
+
+        
+        # print(f"Action: {action}, Hip Targets: {hip_tg}, Knee Targets: {knee_tg}")
+        # if done:
+        #     print(f"EPISODE TERMINATED: Reason - {'Goal Reached' if dist < self.success_thresh else 'Max Steps Reached'}")
+        # return obs, reward, done, {}
 
     def _get_obs(self):
         """Read out joint states, base state, and goal vector."""
@@ -217,13 +229,8 @@ class PuppyGoalEnv(gym.Env):
         yaw_error = abs(yaw_error)/math.pi         # yaw error in [0,1] (normalized)
         # Compute reward components with respective weights
         reward = self.survival                      # constant survival bonus each timestep
-        # reward = 0
-        
-        reward += self.w_dist * 1/(dist + 1e-3)                    # negative distance to goal penalty
-
-        reward += self.w_vel * vel_toward_goal
-
-        # reward += self.w_dir * 1    # velocity toward goal (directional reward)
+        reward += -self.w_dist * dist               # negative distance to goal penalty
+        reward += self.w_vel * vel_toward_goal      # velocity toward goal (directional reward)
         reward += -self.w_yaw * yaw_error           # yaw misalignment penalty
         reward += -self.w_act * float(np.sum(np.abs(action)))/8  # action magnitude penalty
         return float(reward)
