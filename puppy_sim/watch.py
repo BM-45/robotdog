@@ -2,7 +2,7 @@
 import numpy as np
 import argparse
 from stable_baselines3 import PPO, SAC, TD3, DQN, DDPG  # swap to SAC, TD3, DDPG if needed
-from puppy_env import PuppyGoalEnv
+from env.puppy_env import PuppyGoalEnv
 
 def evaluate(model_cls, model_path, episodes=20, max_steps=10000, threshold=0.2, render=True):
 
@@ -46,7 +46,7 @@ if __name__ == "__main__":
     parser.add_argument("--model",    type=str,   default="ppo_puppy_goal",
                         help="path to saved model (no .zip needed if already included)")
     parser.add_argument("--episodes", type=int,   default=2)
-    parser.add_argument("--steps",    type=int,   default=500)
+    parser.add_argument("--steps",    type=int,   default=2000)
     parser.add_argument("--thresh",   type=float, default=0.2,
                         help="distance threshold for success")
     parser.add_argument("--render",   action="store_true", default=True,

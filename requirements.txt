@@ -11,3 +11,6 @@ pandas
 matplotlib
 numpy
 tensorboard
+opencv-python
+imageio
+imageio-ffmpeg

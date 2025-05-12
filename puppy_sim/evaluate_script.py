@@ -1,111 +1,71 @@
-# evaluate_obstacles.py
+# evaluate_hierarchical.py
 
-import os
-import math
+import argparse
 import numpy as np
-import pybullet as p
-import pybullet_data
-from stable_baselines3 import PPO
-from puppy_env import PuppyGoalEnv
+from stable_baselines3 import PPO, SAC
+from env.env import HierarchicalNavigationEnv
 
-# ----- ENVIRONMENTS WITH OBSTACLES -----
+def evaluate(ll_model_path, hl_model_path, algo, episodes=10, render=False):
+    # 1) Build the hierarchical env with the **low-level** model
+    env = HierarchicalNavigationEnv(
+        ll_model_path=ll_model_path,
+        algorithm=algo,
+        render=render
+    )
 
-class PuppySparseObstacleEnv(PuppyGoalEnv):
-    """Adds three fixed box obstacles."""
-    def _build_sim(self):
-        super()._build_sim()
-        self.obstacle_ids = []
-        # fixed obstacle positions (x, y, z)
-        positions = [
-            [0.5, 0.2, 0.05],
-            [0.7, 0.8, 0.05],
-            [0.2, 0.7, 0.05],
-        ]
-        for pos in positions:
-            col = p.createCollisionShape(p.GEOM_BOX, halfExtents=[0.05]*3)
-            vis = p.createVisualShape(p.GEOM_BOX, halfExtents=[0.05]*3, rgbaColor=[1,0,0,1])
-            oid = p.createMultiBody(
-                baseMass=0,
-                baseCollisionShapeIndex=col,
-                baseVisualShapeIndex=vis,
-                basePosition=pos
-            )
-            self.obstacle_ids.append(oid)
+    # 2) Load the **high-level** policy
+    if algo.lower() == "ppo":
+        hl_model = PPO.load(hl_model_path)
+    else:
+        hl_model = SAC.load(hl_model_path)
 
-class PuppyDenseObstacleEnv(PuppyGoalEnv):
-    """Adds a 3×3 grid of box obstacles (except near start)."""
-    def _build_sim(self):
-        super()._build_sim()
-        self.obstacle_ids = []
-        # grid in [0.2,0.8] × [0.2,0.8]
-        coords = np.linspace(0.2, 0.8, 3)
-        for x in coords:
-            for y in coords:
-                # skip if too close to start (0,0)
-                if math.hypot(x, y) < 0.2:
-                    continue
-                pos = [x, y, 0.05]
-                col = p.createCollisionShape(p.GEOM_BOX, halfExtents=[0.05]*3)
-                vis = p.createVisualShape(p.GEOM_BOX, halfExtents=[0.05]*3, rgbaColor=[1,0,0,1])
-                oid = p.createMultiBody(
-                    baseMass=0,
-                    baseCollisionShapeIndex=col,
-                    baseVisualShapeIndex=vis,
-                    basePosition=pos
-                )
-                self.obstacle_ids.append(oid)
+    stats = {"success": 0, "timeout": 0, "low_level_done": 0}
 
-# ----- EVALUATION ROUTINE -----
-
-def evaluate(env, model, n_episodes=20, max_steps=1000):
-    """
-    Runs n_episodes in `env` under `model`.
-    Returns (avg_return, success_rate, avg_collisions).
-    """
-    returns = []
-    successes  = 0
-    collisions = 0
-
-    for ep in range(n_episodes):
+    for ep in range(1, episodes+1):
         obs = env.reset()
-        total_r = 0.0
-        ep_coll = 0
-        for _ in range(max_steps):
-            action, _ = model.predict(obs, deterministic=True)
-            obs, r, done, _ = env.step(action)
-            total_r += r
+        done = False
+        ep_info = {"success": False, "timeout": False, "low_level_done": False}
+        count = 0
 
-            # check collisions: count any contact with obstacles
-            for oid in getattr(env, "obstacle_ids", []):
-                if p.getContactPoints(env.robot, oid):
-                    ep_coll += 1
+        while not done or count < 1000:
+            # high-level picks sub-goal from lidar obs
+            action, _ = hl_model.predict(obs, deterministic=True)
+            obs, reward, done, info = env.step(action)
 
-            if done:
-                # success if reward included success_bonus
-                successes += 1
-                break
+            # record any flags
+            for key in ep_info:
+                if info.get(key, False):
+                    ep_info[key] = True
+            count += 1
 
-        returns.append(total_r)
-        collisions += ep_coll
+        # tally episode result
+        for k, v in ep_info.items():
+            if v:
+                stats[k] += 1
 
-    avg_ret      = np.mean(returns)
-    success_rate = successes / n_episodes
-    avg_col      = collisions / n_episodes
-    return avg_ret, success_rate, avg_col
+        print(f"Episode {ep}: {ep_info}")
+
+    env.close()
+
+    # summary
+    print("\n=== Evaluation Summary ===")
+    for k, cnt in stats.items():
+        print(f"{k:<15}: {cnt}/{episodes} ({cnt/episodes*100:.1f}%)")
+
 
 if __name__ == "__main__":
-    # 1) Load your trained model
-    model_path = os.path.join("models", "ppo_puppy_multimodal.zip")
-    model = PPO.load(model_path)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--ll_model",  type=str,  default="models/ppo_puppy_goal",
+                        help="path to LOW-level policy (.zip)")
+    parser.add_argument("--hl_model",  type=str,  default="models/hierarchical_high_level",
+                        help="path to HIGH-level policy (.zip)")
+    parser.add_argument("--algo",      choices=["ppo","sac"], default="ppo",
+                        help="which algorithm used for low-level")
+    parser.add_argument("--episodes",  type=int, default=1,
+                        help="number of eval episodes")
+    parser.add_argument("--render",    action="store_true",
+                        help="turn on GUI")
+    args = parser.parse_args()
 
-    # 2) Prepare environments to test
-    envs = {
-        "no_obstacles": PuppyGoalEnv(render=False),
-        "sparse":       PuppySparseObstacleEnv(render=False),
-        "dense":        PuppyDenseObstacleEnv(render=False),
-    }
-
-    # 3) Evaluate each
-    for name, env in envs.items():
-        avg_r, succ, avg_c = evaluate(env, model, n_episodes=20, max_steps=1000)
-        print(f"[{name}]  Return: {avg_r:.2f},  Success: {succ*100:.1f}%,  Collisions: {avg_c:.1f}")
+    evaluate(args.ll_model, args.hl_model, args.algo,
+             episodes=args.episodes, render=args.render)

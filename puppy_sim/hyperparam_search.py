@@ -4,7 +4,7 @@ import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv
 from stable_baselines3.common.callbacks import EvalCallback
-from puppy_env import PuppyGoalEnv
+from puppy_sim.env.puppy_env import PuppyGoalEnv
 
 def optimize_ppo(trial):
     # suggest hyperparams
