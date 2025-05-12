@@ -1,5 +1,21 @@
 # ROS Workspace Build Artifacts
 puppy_sim/__pycache__
+puppy_sim/ddpg_puppy_tb
+puppy_sim/ppo_puppy_tb
+puppy_sim/sac_puppy_tb
+puppy_sim/td3_puppy_tb
+puppy_sim/logs
+puppy_sim/models
+puppy_sim/optuna_best
+puppy_sim/optuna_logs
+puppy_sim/ddpg_puppy_goal
+puppy_sim/ppo_puppy_goal
+puppy_sim/sac_puppy_goal
+puppy_sim/td3_puppy_goal
+puppy_sim/high_level_policy
+puppy_sim/low_level_policy
+
+
 
 
 # Colcon Ignore Files
